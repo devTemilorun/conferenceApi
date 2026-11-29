@@ -27,7 +27,7 @@ const { hashPassword } = require('../utils/password');
     await ensureHostels();
 
     const passwordHash = await hashPassword(password);
-    await Admin.findOneAndUpdate({ email }, { $set: { email, name, passwordHash } }, { upsert: true, new: true });
+    await Admin.findOneAndUpdate({ email }, { $set: { email, name, passwordHash } }, { upsert: true, returnDocument: 'after' });
 
     console.log(`Admin ready: ${email}`);
     console.log('Settings and the 6 hostels are in place.');

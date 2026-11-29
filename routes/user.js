@@ -31,10 +31,7 @@ const feedbackLimiter = rateLimit({
   message: { message: 'You are sending too fast. Please try again later.' },
 });
 
-const USER_FIELDS = '-__v -emailAttempts';
-
-
-
+const USER_FIELDS = '-__v -emailAttempts'; 
 
 
 router.get('/dashboard', async (req, res, next) => {
@@ -51,7 +48,7 @@ router.get('/dashboard', async (req, res, next) => {
       user,
       accommodation: {
         needed: user.needsAccommodation,
-        status: user.accommodationStatus, 
+        status: user.accommodationStatus,
         hostel: user.hostelName,
         section: user.section,
       },
@@ -63,8 +60,6 @@ router.get('/dashboard', async (req, res, next) => {
   }
 });
 
-
-
 router.patch('/profile', validate(profileSchema), async (req, res, next) => {
   try {
     if (Object.keys(req.body).length === 0) return res.status(400).json({ message: 'Nothing to update' });
@@ -72,7 +67,7 @@ router.patch('/profile', validate(profileSchema), async (req, res, next) => {
     const user = await Registration.findByIdAndUpdate(
       req.auth.sub,
       { $set: req.body },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     )
       .select(USER_FIELDS)
       .lean();
@@ -83,7 +78,6 @@ router.patch('/profile', validate(profileSchema), async (req, res, next) => {
     return next(err);
   }
 });
-
 
 router.post('/password', validate(passwordChangeSchema), async (req, res, next) => {
   try {
@@ -106,7 +100,6 @@ router.post('/password', validate(passwordChangeSchema), async (req, res, next) 
     return next(err);
   }
 });
-
 
 
 router.get('/complaints', async (req, res, next) => {
@@ -135,7 +128,6 @@ router.post('/complaints', feedbackLimiter, validate(complaintSchema), async (re
     return next(err);
   }
 });
-
 
 
 router.get('/testimonies', async (req, res, next) => {

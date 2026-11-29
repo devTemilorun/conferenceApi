@@ -18,6 +18,7 @@ function paging(query) {
 }
 
 
+
 router.get('/complaints', async (req, res, next) => {
   try {
     const { page, limit } = paging(req.query);
@@ -50,7 +51,7 @@ router.patch('/complaints/:id', validate(complaintReviewSchema), async (req, res
       set.repliedAt = new Date();
     }
 
-    const complaint = await Complaint.findByIdAndUpdate(req.params.id, { $set: set }, { new: true })
+    const complaint = await Complaint.findByIdAndUpdate(req.params.id, { $set: set }, { returnDocument: 'after' })
       .populate('registration', WHO)
       .select('-__v')
       .lean();
@@ -60,6 +61,7 @@ router.patch('/complaints/:id', validate(complaintReviewSchema), async (req, res
     return next(err);
   }
 });
+
 
 
 router.get('/testimonies', async (req, res, next) => {
@@ -90,7 +92,7 @@ router.patch('/testimonies/:id', validate(testimonyReviewSchema), async (req, re
     const testimony = await Testimony.findByIdAndUpdate(
       req.params.id,
       { $set: { status: req.body.status } },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .populate('registration', WHO)
       .select('-__v')

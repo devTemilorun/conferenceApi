@@ -50,8 +50,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-
-
 router.patch(
   '/:id/sections/:section',
   validate(z.object({ capacity: z.number({ required_error: 'Capacity is required' }).int().min(0).max(100000) })),
@@ -66,7 +64,7 @@ router.patch(
       const updated = await HostelSection.findOneAndUpdate(
         { hostel: req.params.id, section, occupied: { $lte: capacity } },
         { $set: { capacity } },
-        { new: true }
+        { returnDocument: 'after' }
       ).lean();
 
       if (!updated) {
@@ -80,8 +78,6 @@ router.patch(
     }
   }
 );
-
-
 
 router.post('/assign-waitlisted', async (req, res, next) => {
   try {

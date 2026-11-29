@@ -20,14 +20,12 @@ const registerLimiter = rateLimit({
   message: { message: 'Too many attempts from this network. Please wait a few minutes and try again.' },
 });
 
-
 const releaseSlot = () =>
   Settings.updateOne({ key: 'main', count: { $gt: 0 } }, { $inc: { count: -1 } }).catch((err) =>
     console.error('Failed to release slot:', err.message)
   );
 
-
-  async function rollback(room) {
+async function rollback(room) {
   try {
     if (room) await releaseRoom(room.hostel, room.section);
   } catch (err) {
@@ -39,8 +37,6 @@ const releaseSlot = () =>
 router.post('/', registerLimiter, validate(registrationSchema), async (req, res, next) => {
   try {
     const { website, password, ...data } = req.body;
-
-
 
     if (website) {
       return res.status(201).json({
@@ -54,12 +50,10 @@ router.post('/', registerLimiter, validate(registrationSchema), async (req, res,
 
     const passwordHash = await hashPassword(password);
 
-
-
     const slot = await Settings.findOneAndUpdate(
       { key: 'main', isOpen: true, $expr: { $lt: ['$count', '$maxRegistrations'] } },
       { $inc: { count: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!slot) {
@@ -80,8 +74,6 @@ router.post('/', registerLimiter, validate(registrationSchema), async (req, res,
       }
     }
     const { status, label } = roomOutcome(data.needsAccommodation, room);
-
-
 
     let serial = generateSerial();
     let registration = null;
@@ -120,7 +112,6 @@ router.post('/', registerLimiter, validate(registrationSchema), async (req, res,
       return res.status(500).json({ message: 'Could not complete registration. Please try again.' });
     }
 
-
     res.status(201).json({
       success: true,
       token: signUserToken(registration._id),
@@ -139,8 +130,6 @@ router.post('/', registerLimiter, validate(registrationSchema), async (req, res,
         },
       },
     });
-
-    
 
     sendConfirmationEmail(registration)
       .then((ok) =>

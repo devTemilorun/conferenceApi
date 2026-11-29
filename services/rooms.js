@@ -5,6 +5,7 @@ const { SECTIONS, HOSTELS, splitCapacity } = require('../config/hostels');
 const { generateSerial, buildRegNo } = require('../utils/regNumber');
 
 
+
 async function ensureHostels() {
   for (const h of HOSTELS) {
     let hostel;
@@ -12,10 +13,10 @@ async function ensureHostels() {
       hostel = await Hostel.findOneAndUpdate(
         { gender: h.gender, ageRange: h.ageRange },
         { $setOnInsert: { name: h.name } },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
     } catch (err) {
-      if (err.code !== 11000) throw err;
+      if (err.code !== 11000) throw err; 
       hostel = await Hostel.findOne({ gender: h.gender, ageRange: h.ageRange });
     }
 
@@ -36,7 +37,6 @@ async function ensureHostels() {
 
 
 
-
 const hostelCache = new Map();
 async function findHostel(gender, ageRange) {
   const key = `${gender}|${ageRange}`;
@@ -47,8 +47,6 @@ async function findHostel(gender, ageRange) {
 }
 
 
-
-
 async function allocateRoom(gender, ageRange) {
   const hostel = await findHostel(gender, ageRange);
   if (!hostel) return null;
@@ -56,26 +54,23 @@ async function allocateRoom(gender, ageRange) {
   const section = await HostelSection.findOneAndUpdate(
     { hostel: hostel._id, $expr: { $lt: ['$occupied', '$capacity'] } },
     { $inc: { occupied: 1 } },
-    { new: true, sort: { occupied: 1, section: 1 } }
+    { returnDocument: 'after', sort: { occupied: 1, section: 1 } }
   ).lean();
 
   if (!section) return null;
   return { hostel: hostel._id, hostelName: hostel.name, section: section.section };
 }
 
-
 async function releaseRoom(hostelId, section) {
   if (!hostelId || !section) return;
   await HostelSection.updateOne({ hostel: hostelId, section, occupied: { $gt: 0 } }, { $inc: { occupied: -1 } });
 }
-
 
 function roomOutcome(needsAccommodation, room) {
   if (!needsAccommodation) return { status: 'none', label: 'NONE' };
   if (!room) return { status: 'waitlist', label: 'WAITLIST' };
   return { status: 'assigned', label: room.hostelName };
 }
-
 
 
 
@@ -119,8 +114,6 @@ async function assignRoomToRegistration(reg, fromStatuses = ['waitlist']) {
 }
 
 
-
-
 async function changeRoom(existing, patch) {
   const gender = patch.gender || existing.gender;
   const ageRange = patch.ageRange || existing.ageRange;
@@ -147,7 +140,7 @@ async function changeRoom(existing, patch) {
             regNo,
           },
         },
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
       )
         .select('-passwordHash -__v')
         .lean();

@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 
+
 const settingsSchema = new mongoose.Schema(
   {
     key: { type: String, default: 'main', unique: true },
@@ -15,7 +16,7 @@ settingsSchema.statics.ensure = async function ensure(maxRegistrations) {
     return await this.findOneAndUpdate(
       { key: 'main' },
       { $setOnInsert: { key: 'main', maxRegistrations, count: 0, isOpen: true } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   } catch (err) {
     if (err.code === 11000) return this.findOne({ key: 'main' });

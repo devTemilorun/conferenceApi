@@ -23,6 +23,7 @@ const config = require('../config');
 const router = express.Router();
 
 
+
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -121,8 +122,6 @@ router.get('/me', async (req, res, next) => {
     return next(err);
   }
 });
-
-
 
 
 router.get('/stats', async (req, res, next) => {
@@ -286,7 +285,7 @@ router.patch('/registrations/:id', validate(registrationEditSchema), async (req,
 
     const registration = roomAffecting
       ? await changeRoom(existing, patch)
-      : await Registration.findByIdAndUpdate(req.params.id, { $set: patch }, { new: true, runValidators: true })
+      : await Registration.findByIdAndUpdate(req.params.id, { $set: patch }, { returnDocument: 'after', runValidators: true })
           .select('-passwordHash -__v')
           .lean();
 
@@ -341,7 +340,6 @@ router.post('/registrations/:id/assign-room', async (req, res, next) => {
   }
 });
 
-
 router.post('/registrations/:id/reset-password', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return badId(res);
@@ -365,6 +363,7 @@ router.post('/registrations/:id/reset-password', async (req, res, next) => {
 });
 
 
+
 router.post('/registrations/:id/checkin', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return badId(res);
@@ -373,7 +372,7 @@ router.post('/registrations/:id/checkin', async (req, res, next) => {
     const reg = await Registration.findByIdAndUpdate(
       req.params.id,
       { $set: { checkedIn, checkedInAt: checkedIn ? new Date() : null } },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .select(LIST_FIELDS)
       .lean();
@@ -385,7 +384,6 @@ router.post('/registrations/:id/checkin', async (req, res, next) => {
   }
 });
 
-
 router.post('/checkin', async (req, res, next) => {
   try {
     const regNo = str(req.body && req.body.regNo).toUpperCase();
@@ -394,7 +392,7 @@ router.post('/checkin', async (req, res, next) => {
     const updated = await Registration.findOneAndUpdate(
       { regNo, checkedIn: false },
       { $set: { checkedIn: true, checkedInAt: new Date() } },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .select(LIST_FIELDS)
       .lean();
@@ -407,7 +405,6 @@ router.post('/checkin', async (req, res, next) => {
     return next(err);
   }
 });
-
 
 
 const settingsSchema = z.object({
@@ -430,7 +427,7 @@ router.patch('/settings', validate(settingsSchema), async (req, res, next) => {
       filter.count = { $lte: maxRegistrations }; 
     }
 
-    const settings = await Settings.findOneAndUpdate(filter, { $set: update }, { new: true }).lean();
+    const settings = await Settings.findOneAndUpdate(filter, { $set: update }, { returnDocument: 'after' }).lean();
     if (!settings) {
       return res
         .status(400)
@@ -441,8 +438,6 @@ router.patch('/settings', validate(settingsSchema), async (req, res, next) => {
     return next(err);
   }
 });
-
-
 
 router.post('/settings/reconcile', async (req, res, next) => {
   try {
@@ -474,7 +469,6 @@ router.post('/settings/reconcile', async (req, res, next) => {
     return next(err);
   }
 });
-
 
 
 router.post('/registrations/:id/resend-email', async (req, res, next) => {
@@ -514,8 +508,6 @@ router.post('/emails/resend-pending', async (req, res, next) => {
     return next(err);
   }
 });
-
-
 
 
 router.use('/hostels', require('./adminHostels'));
