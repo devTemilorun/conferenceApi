@@ -14,7 +14,7 @@ const router = express.Router();
 
 const registerLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
-  max: 60,
+  max: 600,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many attempts from this network. Please wait a few minutes and try again.' },

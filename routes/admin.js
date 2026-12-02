@@ -23,10 +23,10 @@ const config = require('../config');
 const router = express.Router();
 
 
-
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 30,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many login attempts. Try again in 15 minutes.' },
@@ -90,7 +90,6 @@ const releaseSlot = () =>
 const badId = (res) => res.status(400).json({ message: 'Invalid registration ID' });
 
 const LIST_FIELDS = '-__v';
-
 
 
 router.post('/login', loginLimiter, async (req, res, next) => {
@@ -194,7 +193,6 @@ router.get('/stats', async (req, res, next) => {
 });
 
 
-
 router.get('/registrations', async (req, res, next) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -224,7 +222,7 @@ router.get('/registrations/export', async (req, res, next) => {
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="registrations-${stamp}.csv"`);
-    res.write('﻿');
+    res.write('﻿'); 
     res.write(
       [
         'Reg No', 'Full Name', 'Gender', 'Age Range', 'Member Type', 'Phone', 'Email',
@@ -363,7 +361,6 @@ router.post('/registrations/:id/reset-password', async (req, res, next) => {
 });
 
 
-
 router.post('/registrations/:id/checkin', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return badId(res);
@@ -424,7 +421,7 @@ router.patch('/settings', validate(settingsSchema), async (req, res, next) => {
     if (isOpen !== undefined) update.isOpen = isOpen;
     if (maxRegistrations !== undefined) {
       update.maxRegistrations = maxRegistrations;
-      filter.count = { $lte: maxRegistrations }; 
+      filter.count = { $lte: maxRegistrations };
     }
 
     const settings = await Settings.findOneAndUpdate(filter, { $set: update }, { returnDocument: 'after' }).lean();
@@ -508,6 +505,7 @@ router.post('/emails/resend-pending', async (req, res, next) => {
     return next(err);
   }
 });
+
 
 
 router.use('/hostels', require('./adminHostels'));
