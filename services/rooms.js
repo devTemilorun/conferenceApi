@@ -5,7 +5,6 @@ const { SECTIONS, HOSTELS, splitCapacity } = require('../config/hostels');
 const { generateSerial, buildRegNo } = require('../utils/regNumber');
 
 
-
 async function ensureHostels() {
   for (const h of HOSTELS) {
     let hostel;
@@ -36,7 +35,6 @@ async function ensureHostels() {
 }
 
 
-
 const hostelCache = new Map();
 async function findHostel(gender, ageRange) {
   const key = `${gender}|${ageRange}`;
@@ -54,7 +52,7 @@ async function allocateRoom(gender, ageRange) {
   const section = await HostelSection.findOneAndUpdate(
     { hostel: hostel._id, $expr: { $lt: ['$occupied', '$capacity'] } },
     { $inc: { occupied: 1 } },
-    { returnDocument: 'after', sort: { occupied: 1, section: 1 } }
+    { returnDocument: 'after', sort: { section: 1 } }
   ).lean();
 
   if (!section) return null;
@@ -71,7 +69,6 @@ function roomOutcome(needsAccommodation, room) {
   if (!room) return { status: 'waitlist', label: 'WAITLIST' };
   return { status: 'assigned', label: room.hostelName };
 }
-
 
 
 async function assignRoomToRegistration(reg, fromStatuses = ['waitlist']) {

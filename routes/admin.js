@@ -23,10 +23,11 @@ const config = require('../config');
 const router = express.Router();
 
 
+
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
-  skipSuccessfulRequests: true,
+  skipSuccessfulRequests: true, 
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many login attempts. Try again in 15 minutes.' },
@@ -67,8 +68,6 @@ function buildFilter(q) {
   const center = str(q.auxanoCenter).slice(0, 100);
   if (center) filter.auxanoCenter = new RegExp(`^${escapeRegex(center)}$`, 'i');
 
-  const checkedIn = boolParam(q.checkedIn);
-  if (checkedIn !== undefined) filter.checkedIn = checkedIn;
   const needsAccommodation = boolParam(q.needsAccommodation);
   if (needsAccommodation !== undefined) filter.needsAccommodation = needsAccommodation;
   const emailSent = boolParam(q.emailSent);
@@ -90,6 +89,7 @@ const releaseSlot = () =>
 const badId = (res) => res.status(400).json({ message: 'Invalid registration ID' });
 
 const LIST_FIELDS = '-__v';
+
 
 
 router.post('/login', loginLimiter, async (req, res, next) => {
@@ -123,6 +123,7 @@ router.get('/me', async (req, res, next) => {
 });
 
 
+
 router.get('/stats', async (req, res, next) => {
   try {
     const [settings, [agg], hostels, openComplaints, pendingTestimonies] = await Promise.all([
@@ -140,7 +141,6 @@ router.get('/stats', async (req, res, next) => {
               { $sort: { n: -1 } },
               { $limit: 10 },
             ],
-            checkedIn: [{ $match: { checkedIn: true } }, { $count: 'n' }],
             emailPending: [{ $match: { emailSent: false } }, { $count: 'n' }],
             needsAccommodation: [{ $match: { needsAccommodation: true } }, { $count: 'n' }],
           },
@@ -169,7 +169,6 @@ router.get('/stats', async (req, res, next) => {
       maxRegistrations: settings ? settings.maxRegistrations : config.maxRegistrations,
       slotCounter: settings ? settings.count : 0, 
       isOpen: settings ? settings.isOpen : true,
-      checkedIn: one(agg.checkedIn),
       emailPending: one(agg.emailPending),
       needsAccommodation: one(agg.needsAccommodation),
       emailEnabled: emailEnabled(),
@@ -191,6 +190,7 @@ router.get('/stats', async (req, res, next) => {
     next(err);
   }
 });
+
 
 
 router.get('/registrations', async (req, res, next) => {
@@ -227,7 +227,7 @@ router.get('/registrations/export', async (req, res, next) => {
       [
         'Reg No', 'Full Name', 'Gender', 'Age Range', 'Member Type', 'Phone', 'Email',
         'Auxano Center', 'Pastor', 'Accommodation', 'Hostel', 'Section',
-        'Checked In', 'Checked In At', 'Registered At',
+        'Registered At',
       ]
         .map(csvCell)
         .join(',') + '\n'
@@ -239,7 +239,7 @@ router.get('/registrations/export', async (req, res, next) => {
         [
           r.regNo, r.fullName, r.gender, r.ageRange, r.memberType, r.phone, r.email,
           r.auxanoCenter, r.pastorName, r.accommodationStatus, r.hostelName, r.section,
-          r.checkedIn ? 'Yes' : 'No', r.checkedInAt, r.createdAt,
+          r.createdAt,
         ]
           .map(csvCell)
           .join(',') + '\n'
@@ -338,6 +338,7 @@ router.post('/registrations/:id/assign-room', async (req, res, next) => {
   }
 });
 
+
 router.post('/registrations/:id/reset-password', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return badId(res);
@@ -361,47 +362,53 @@ router.post('/registrations/:id/reset-password', async (req, res, next) => {
 });
 
 
-router.post('/registrations/:id/checkin', async (req, res, next) => {
+
+const newAdminSchema = z.object({
+  name: z.string({ required_error: 'Name is required' }).trim().min(2, 'Name is too short').max(80, 'Name is too long'),
+  email: z.string({ required_error: 'Email is required' }).trim().toLowerCase().email('Enter a valid email').max(120),
+  password: z
+    .string({ required_error: 'Password is required' })
+    .min(8, 'Password must be at least 8 characters')
+    .max(100, 'Password is too long'),
+});
+
+router.get('/admins', async (req, res, next) => {
+  try {
+    const admins = await Admin.find().select('email name createdAt').sort({ createdAt: 1 }).lean();
+    return res.json({ admins, currentId: String(req.auth.sub) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/admins', validate(newAdminSchema), async (req, res, next) => {
+  try {
+    const { name, email, password } = req.body;
+    if (await Admin.exists({ email })) {
+      return res.status(409).json({ message: 'An admin with this email already exists', errors: { email: 'Already in use' } });
+    }
+    const admin = await Admin.create({ name, email, passwordHash: await hashPassword(password) });
+    return res.status(201).json({ admin: { _id: admin._id, email: admin.email, name: admin.name, createdAt: admin.createdAt } });
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ message: 'An admin with this email already exists' });
+    return next(err);
+  }
+});
+
+router.delete('/admins/:id', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return badId(res);
-    const checkedIn = !(req.body && req.body.checkedIn === false);
-
-    const reg = await Registration.findByIdAndUpdate(
-      req.params.id,
-      { $set: { checkedIn, checkedInAt: checkedIn ? new Date() : null } },
-      { returnDocument: 'after' }
-    )
-      .select(LIST_FIELDS)
-      .lean();
-
-    if (!reg) return res.status(404).json({ message: 'Registration not found' });
-    return res.json({ registration: reg });
+    if (String(req.params.id) === String(req.auth.sub)) {
+      return res.status(400).json({ message: 'You cannot remove your own account' });
+    }
+    const removed = await Admin.findByIdAndDelete(req.params.id);
+    if (!removed) return res.status(404).json({ message: 'Admin not found' });
+    return res.json({ ok: true });
   } catch (err) {
     return next(err);
   }
 });
 
-router.post('/checkin', async (req, res, next) => {
-  try {
-    const regNo = str(req.body && req.body.regNo).toUpperCase();
-    if (!regNo) return res.status(400).json({ message: 'Enter a registration number' });
-
-    const updated = await Registration.findOneAndUpdate(
-      { regNo, checkedIn: false },
-      { $set: { checkedIn: true, checkedInAt: new Date() } },
-      { returnDocument: 'after' }
-    )
-      .select(LIST_FIELDS)
-      .lean();
-    if (updated) return res.json({ alreadyCheckedIn: false, registration: updated });
-
-    const existing = await Registration.findOne({ regNo }).select(LIST_FIELDS).lean();
-    if (!existing) return res.status(404).json({ message: `No registration found for ${regNo}` });
-    return res.json({ alreadyCheckedIn: true, registration: existing });
-  } catch (err) {
-    return next(err);
-  }
-});
 
 
 const settingsSchema = z.object({
@@ -421,7 +428,7 @@ router.patch('/settings', validate(settingsSchema), async (req, res, next) => {
     if (isOpen !== undefined) update.isOpen = isOpen;
     if (maxRegistrations !== undefined) {
       update.maxRegistrations = maxRegistrations;
-      filter.count = { $lte: maxRegistrations };
+      filter.count = { $lte: maxRegistrations }; 
     }
 
     const settings = await Settings.findOneAndUpdate(filter, { $set: update }, { returnDocument: 'after' }).lean();

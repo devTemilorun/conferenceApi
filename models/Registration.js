@@ -24,10 +24,7 @@ const registrationSchema = new mongoose.Schema(
     accommodationStatus: { type: String, enum: ACCOMMODATION_STATUS, default: 'none' },
     hostel: { type: mongoose.Schema.Types.ObjectId, ref: 'Hostel', default: null },
     hostelName: { type: String, default: null },
-    section: { type: String, default: null }, 
-
-    checkedIn: { type: Boolean, default: false },
-    checkedInAt: { type: Date, default: null },
+    section: { type: String, default: null },
 
     emailSent: { type: Boolean, default: false },
     emailAttempts: { type: Number, default: 0 },
