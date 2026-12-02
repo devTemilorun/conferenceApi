@@ -3,7 +3,7 @@ const rateLimit = require('express-rate-limit');
 const Registration = require('../models/Registration');
 const Settings = require('../models/Settings');
 const validate = require('../middleware/validate');
-const { registrationSchema } = require('../validators/registration');
+const { registerSchema } = require('../validators/registration');
 const { hashPassword } = require('../utils/password');
 const { generateSerial, buildRegNo } = require('../utils/regNumber');
 const { signUserToken } = require('../utils/token');
@@ -34,7 +34,7 @@ async function rollback(room) {
   await releaseSlot();
 }
 
-router.post('/', registerLimiter, validate(registrationSchema), async (req, res, next) => {
+router.post('/', registerLimiter, validate(registerSchema), async (req, res, next) => {
   try {
     const { website, password, ...data } = req.body;
 

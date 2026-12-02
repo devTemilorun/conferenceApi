@@ -3,12 +3,35 @@ const config = require('../config');
 
 let transporter = null;
 
+let lastError = null;
+const getLastEmailError = () => lastError;
+
 function emailEnabled() {
-  return Boolean(config.smtp.host);
+  return Boolean(config.brevoApiKey || config.smtp.host);
+}
+
+function parseFrom(from) {
+  const match = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(from);
+  return match ? { name: match[1].trim() || 'Conference Team', email: match[2].trim() } : { name: 'Conference Team', email: from.trim() };
+}
+
+async function sendWithBrevo(reg, { subject, text, html }) {
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': config.brevoApiKey, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      sender: parseFrom(config.smtp.from),
+      to: [{ email: reg.email, name: reg.fullName }],
+      subject,
+      htmlContent: html,
+      textContent: text,
+    }),
+  });
+  if (!res.ok) throw new Error(`Brevo said ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }
 
 function getTransporter() {
-  if (!emailEnabled()) return null;
+  if (!config.smtp.host) return null;
   if (!transporter) {
     transporter = nodemailer.createTransport({
       host: config.smtp.host,
@@ -51,7 +74,7 @@ function buildMessage(reg) {
     venue ? `Venue: ${venue}` : '',
     room,
     '',
-    'Keep this number safe and show it when you arrive to check in.',
+    'Keep this number safe and show it when you arrive.',
     'To log in to your dashboard, use your phone number and the password you created.',
     '',
     'God bless you.',
@@ -70,7 +93,7 @@ function buildMessage(reg) {
     ${dates ? `<p><strong>Date:</strong> ${escapeHtml(dates)}</p>` : ''}
     ${venue ? `<p><strong>Venue:</strong> ${escapeHtml(venue)}</p>` : ''}
     ${room ? `<p>${escapeHtml(room)}</p>` : ''}
-    <p>Keep this number safe and show it when you arrive to check in.</p>
+    <p>Keep this number safe and show it when you arrive.</p>
     <p>To log in to your dashboard, use your phone number and the password you created.</p>
     <p>God bless you.</p>
   </div>`;
@@ -79,17 +102,25 @@ function buildMessage(reg) {
 }
 
 async function sendConfirmationEmail(reg) {
-  const t = getTransporter();
-  if (!t) return false;
+  if (!emailEnabled()) {
+    lastError = 'Email is not set up on the server';
+    return false;
+  }
 
   try {
-    const { subject, text, html } = buildMessage(reg);
-    await t.sendMail({ from: config.smtp.from, to: reg.email, subject, text, html });
+    const message = buildMessage(reg);
+    if (config.brevoApiKey) {
+      await sendWithBrevo(reg, message);
+    } else {
+      await getTransporter().sendMail({ from: config.smtp.from, to: reg.email, ...message });
+    }
+    lastError = null;
     return true;
   } catch (err) {
+    lastError = err.message;
     console.error(`Email to ${reg.email} failed:`, err.message);
     return false;
   }
 }
 
-module.exports = { sendConfirmationEmail, emailEnabled };
+module.exports = { sendConfirmationEmail, emailEnabled, getLastEmailError };

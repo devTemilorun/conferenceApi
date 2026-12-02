@@ -17,11 +17,10 @@ const { registrationEditSchema } = require('../validators/registration');
 const { verifyPassword, getDummyHash, hashPassword, generateTempPassword } = require('../utils/password');
 const { signAdminToken } = require('../utils/token');
 const { assignRoomToRegistration, changeRoom, releaseRoom } = require('../services/rooms');
-const { sendConfirmationEmail, emailEnabled } = require('../services/email');
+const { sendConfirmationEmail, emailEnabled, getLastEmailError } = require('../services/email');
 const config = require('../config');
 
 const router = express.Router();
-
 
 
 const loginLimiter = rateLimit({
@@ -91,7 +90,6 @@ const badId = (res) => res.status(400).json({ message: 'Invalid registration ID'
 const LIST_FIELDS = '-__v';
 
 
-
 router.post('/login', loginLimiter, async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
@@ -123,7 +121,6 @@ router.get('/me', async (req, res, next) => {
 });
 
 
-
 router.get('/stats', async (req, res, next) => {
   try {
     const [settings, [agg], hostels, openComplaints, pendingTestimonies] = await Promise.all([
@@ -137,6 +134,7 @@ router.get('/stats', async (req, res, next) => {
             memberType: [{ $group: { _id: '$memberType', n: { $sum: 1 } } }],
             accommodation: [{ $group: { _id: '$accommodationStatus', n: { $sum: 1 } } }],
             centers: [
+              { $match: { auxanoCenter: { $ne: '' } } },
               { $group: { _id: { $toLower: '$auxanoCenter' }, name: { $first: '$auxanoCenter' }, n: { $sum: 1 } } },
               { $sort: { n: -1 } },
               { $limit: 10 },
@@ -175,7 +173,7 @@ router.get('/stats', async (req, res, next) => {
       byGender: toMap(agg.gender),
       byAgeRange: toMap(agg.ageRange),
       byMemberType: toMap(agg.memberType),
-      byAccommodation: toMap(agg.accommodation), 
+      byAccommodation: toMap(agg.accommodation),
       topCenters: (agg.centers || []).map((c) => ({ name: c.name, count: c.n })),
       hostels: hostels.map((h) => ({
         hostel: h._id,
@@ -190,7 +188,6 @@ router.get('/stats', async (req, res, next) => {
     next(err);
   }
 });
-
 
 
 router.get('/registrations', async (req, res, next) => {
@@ -338,7 +335,6 @@ router.post('/registrations/:id/assign-room', async (req, res, next) => {
   }
 });
 
-
 router.post('/registrations/:id/reset-password', async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return badId(res);
@@ -360,7 +356,6 @@ router.post('/registrations/:id/reset-password', async (req, res, next) => {
     return next(err);
   }
 });
-
 
 
 const newAdminSchema = z.object({
@@ -408,7 +403,6 @@ router.delete('/admins/:id', async (req, res, next) => {
     return next(err);
   }
 });
-
 
 
 const settingsSchema = z.object({
@@ -475,6 +469,7 @@ router.post('/settings/reconcile', async (req, res, next) => {
 });
 
 
+
 router.post('/registrations/:id/resend-email', async (req, res, next) => {
   try {
     if (!emailEnabled()) return res.status(400).json({ message: 'Email is not configured on the server.' });
@@ -485,7 +480,7 @@ router.post('/registrations/:id/resend-email', async (req, res, next) => {
 
     const ok = await sendConfirmationEmail(reg);
     await Registration.updateOne({ _id: reg._id }, { $set: { emailSent: ok }, $inc: { emailAttempts: 1 } });
-    return res.json({ sent: ok });
+    return res.json({ sent: ok, error: ok ? null : getLastEmailError() });
   } catch (err) {
     return next(err);
   }
@@ -507,7 +502,7 @@ router.post('/emails/resend-pending', async (req, res, next) => {
     }
 
     const remaining = await Registration.countDocuments({ emailSent: false });
-    return res.json({ attempted: pending.length, sent, failed, remaining });
+    return res.json({ attempted: pending.length, sent, failed, remaining, error: failed ? getLastEmailError() : null });
   } catch (err) {
     return next(err);
   }

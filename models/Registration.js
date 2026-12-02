@@ -11,8 +11,8 @@ const registrationSchema = new mongoose.Schema(
     email: { type: String, required: true, lowercase: true, trim: true, maxlength: 120 },
     phone: { type: String, required: true, unique: true, trim: true },
 
-    auxanoCenter: { type: String, required: true, trim: true, maxlength: 100 },
-    pastorName: { type: String, required: true, trim: true, maxlength: 100 },
+    auxanoCenter: { type: String, default: '', trim: true, maxlength: 100 }, 
+    pastorName: { type: String, default: '', trim: true, maxlength: 100 },
 
     gender: { type: String, enum: GENDERS, required: true },
     ageRange: { type: String, enum: AGE_RANGES, required: true },
@@ -24,7 +24,7 @@ const registrationSchema = new mongoose.Schema(
     accommodationStatus: { type: String, enum: ACCOMMODATION_STATUS, default: 'none' },
     hostel: { type: mongoose.Schema.Types.ObjectId, ref: 'Hostel', default: null },
     hostelName: { type: String, default: null },
-    section: { type: String, default: null },
+    section: { type: String, default: null }, 
 
     emailSent: { type: Boolean, default: false },
     emailAttempts: { type: Number, default: 0 },

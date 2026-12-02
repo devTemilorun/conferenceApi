@@ -1,7 +1,6 @@
 const { z } = require('zod');
 const { GENDERS, AGE_RANGES, MEMBER_TYPES } = require('../config/constants');
 
-
 function normalizePhone(value) {
   let p = String(value).replace(/[\s\-().]/g, '');
   if (p.startsWith('+234')) p = `0${p.slice(4)}`;
@@ -39,17 +38,9 @@ const registrationSchema = z.object({
 
   phone: phoneField,
 
-  auxanoCenter: z
-    .string({ required_error: 'Auxano center is required' })
-    .trim()
-    .min(2, 'Please enter your Auxano center')
-    .max(100, 'Name is too long'),
+  auxanoCenter: z.string().trim().max(100, 'Name is too long').optional().default(''),
 
-  pastorName: z
-    .string({ required_error: "Pastor's name is required" })
-    .trim()
-    .min(2, "Please enter your pastor's name")
-    .max(100, 'Name is too long'),
+  pastorName: z.string().trim().max(100, 'Name is too long').optional().default(''),
 
   gender: z.enum(GENDERS, { errorMap: () => ({ message: 'Please select your gender' }) }),
 
@@ -69,10 +60,21 @@ const registrationSchema = z.object({
   website: z.string().max(200).optional(),
 });
 
+const registerSchema = registrationSchema.superRefine((data, ctx) => {
+  if (data.memberType !== 'member') return;
+  if (data.auxanoCenter.length < 2) {
+    ctx.addIssue({ code: 'custom', path: ['auxanoCenter'], message: 'Please enter your Auxano center' });
+  }
+  if (data.pastorName.length < 2) {
+    ctx.addIssue({ code: 'custom', path: ['pastorName'], message: "Please enter your pastor's name" });
+  }
+});
+
 const registrationEditSchema = registrationSchema.omit({ website: true, password: true }).partial();
 
 module.exports = {
   registrationSchema,
+  registerSchema,
   registrationEditSchema,
   phoneField,
   normalizePhone,
